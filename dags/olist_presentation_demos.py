@@ -4,9 +4,10 @@ from __future__ import annotations
 import logging
 import os
 from datetime import date, datetime, timedelta, timezone
-from hashlib import sha256
+from itertools import count
 from pathlib import Path
 from random import Random
+from zoneinfo import ZoneInfo
 
 from airflow.sdk import DAG, get_current_context, task
 
@@ -48,8 +49,24 @@ logger = logging.getLogger(__name__)
 def _workspace() -> Path:
     context = get_current_context()
     dag_id = context["dag"].dag_id
-    run_key = sha256(context["run_id"].encode()).hexdigest()[:24]
-    return DEMO_ROOT / dag_id / run_key
+    run_id = context["run_id"]
+    run_time = context["dag_run"].run_after.astimezone(ZoneInfo("Asia/Makassar"))
+    timestamp = run_time.strftime("%Y-%m-%d_%H-%M-%S")
+    for index in count(1):
+        folder = timestamp if index == 1 else f"{timestamp}-{index:02d}"
+        workspace = DEMO_ROOT / dag_id / folder
+        if workspace.resolve().is_relative_to(RAW.resolve()) or not workspace.resolve().is_relative_to(DEMO_ROOT):
+            raise RuntimeError("Folder staging demo tidak terisolasi.")
+
+        owner = workspace / ".run_id"
+        try:
+            workspace.mkdir(parents=True)
+        except FileExistsError:
+            if owner.is_file() and owner.read_text(encoding="utf-8") == run_id:
+                return workspace
+            continue
+        owner.write_text(run_id, encoding="utf-8")
+        return workspace
 
 
 def _demo_dataset(dag_id: str) -> str:
@@ -132,8 +149,6 @@ def extract() -> str:
     rate, _, description = SCENARIOS[dag_id]
     dataset_id = _demo_dataset(dag_id)
     workspace = _workspace()
-    if workspace.resolve().is_relative_to(RAW.resolve()) or not workspace.resolve().is_relative_to(DEMO_ROOT):
-        raise RuntimeError("Folder staging demo tidak terisolasi.")
     staging = workspace / "staging"
     staging.mkdir(parents=True, exist_ok=True)
     logger.info(

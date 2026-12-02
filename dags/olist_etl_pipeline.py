@@ -219,17 +219,17 @@ def olist_etl_pipeline():
 
         # dim_customers (PII di-hash mengacu UU PDP)
         dim_customers = hash_columns(customers.copy(), ["customer_unique_id"])
-        out_paths["dim_customers"] = _write(dim_customers, "dim_customers")
+        out_paths["dim_customers"] = _write(dim_customers, "dim_customers", subdir="transformed")
 
         # dim_products, dilengkapi nama kategori dalam bahasa Inggris
         dim_products = products.merge(category_translation, on="product_category_name", how="left")
-        out_paths["dim_products"] = _write(dim_products, "dim_products")
+        out_paths["dim_products"] = _write(dim_products, "dim_products", subdir="transformed")
 
         # dim_sellers
-        out_paths["dim_sellers"] = _write(sellers, "dim_sellers")
+        out_paths["dim_sellers"] = _write(sellers, "dim_sellers", subdir="transformed")
 
         # dim_orders
-        out_paths["dim_orders"] = _write(orders, "dim_orders")
+        out_paths["dim_orders"] = _write(orders, "dim_orders", subdir="transformed")
 
         # dim_date: dibangun dari seluruh tanggal pesanan unik pada dataset penuh
         orders["order_purchase_timestamp"] = pd.to_datetime(orders["order_purchase_timestamp"])
@@ -242,7 +242,7 @@ def olist_etl_pipeline():
         dim_date["quarter"] = dim_date["date"].dt.quarter
         dim_date["day_of_week"] = dim_date["date"].dt.dayofweek
         dim_date["is_weekend"] = dim_date["day_of_week"].isin([5, 6])
-        out_paths["dim_date"] = _write(dim_date, "dim_date")
+        out_paths["dim_date"] = _write(dim_date, "dim_date", subdir="transformed")
 
         # --- Tabel fakta (sadar-mode incremental) ---
         # Grain = order item; kunci alami (order_id, order_item_id).
@@ -296,7 +296,7 @@ def olist_etl_pipeline():
                 "freight_value",
             ]
         ]
-        out_paths["fact_sales"] = _write(fact_sales, "fact_sales")
+        out_paths["fact_sales"] = _write(fact_sales, "fact_sales", subdir="transformed")
 
         # Teruskan flag incremental ke task load
         out_paths["_is_incremental"] = "1" if is_incremental else ""

@@ -68,7 +68,7 @@ This project engineers an enterprise-grade, automated ELT data pipeline for the 
 - **In-Flight Quality Gate (QDC):** Evaluates Completeness, Uniqueness, Consistency, and Validity. Quarantines invalid records to `data/processed/rejected/` and aborts the pipeline if anomalies exceed 5%.
 - **Zero-Trust PII Protection:** High-entropy SHA-256 pseudonymization on `customer_unique_id`.
 - **Hybrid Load Strategy:** Automatic detection between Full Load (`WRITE_TRUNCATE`) on an empty warehouse and Incremental Delta Load (`WRITE_APPEND`) via high-watermark querying.
-- **Decoupled 3-Tier Storage:** Structured local processing pipeline (`staging/`, `clean/`, `rejected/`).
+- **Local storage by stage:** Extract writes to `staging/`, Transform writes to `transformed/`, and QDC writes validated data to `clean/` and anomaly logs to `rejected/`.
 - **Isolated demos and tests:** Four manual demo DAGs exercise clean data, the QDC threshold, and incremental loading without writing to the dashboard dataset. CI tests these scenarios with synthetic data.
 
 ---
@@ -232,7 +232,8 @@ ecommerce-etl-airflow-bigquery/
 │   ├── processed/                # Local runtime data processing
 │   │   ├── clean/                # Validated Parquet files ready for BigQuery
 │   │   ├── rejected/             # Quarantined anomaly logs (fact_sales_error_log.csv)
-│   │   └── staging/              # Intermediate extraction and Star Schema staging
+│   │   ├── staging/              # Extracted source tables
+│   │   └── transformed/          # Transformed Star Schema tables
 │   └── raw/                      # 9 raw Olist CSV source datasets (gitignored)
 ├── docs/                         # Extended thesis documentation and benchmark reports
 ├── src/
@@ -300,7 +301,7 @@ Start the Compose stack from the repository root, not just Docker. On Windows wi
 | `demo_noise-8` | QDC rejects 9,012 rows, above the 5% threshold. QDC retries three times at five-minute intervals, then the run fails and `load` is `upstream_failed`. This run does not create or load a dataset. |
 | `demo_incremental` | Uses the `olist_demo_incremental` dataset to demonstrate an initial load, a watermark-based append, and a skipped load when no new fact rows are available. |
 
-The counts for the three snapshot demos come from the rehearsal with the full Olist input. Each run uses its own staging directory. Noise affects only a copy, and the demo DAGs do not write to `olist_dw` or the dataset configured as `BIGQUERY_DATASET`. Scenarios that load data require internet access and BigQuery credentials that can create and write to the demo datasets.
+The counts for the three snapshot demos come from the rehearsal with the full Olist input. Each run uses a separate directory named for its run time in WITA (UTC+8), such as `data/processed/presentation_demos/demo_pipeline/2026-11-25_15-34-26/`. Runs in the same second get a numeric suffix such as `-02`. Noise affects only a copy, and the demo DAGs do not write to `olist_dw` or the dataset configured as `BIGQUERY_DATASET`. Scenarios that load data require internet access and BigQuery credentials that can create and write to the demo datasets.
 
 New demo datasets default to tables expiring 60 days after creation. Changing a dataset's default does not change the expiration of existing tables.
 

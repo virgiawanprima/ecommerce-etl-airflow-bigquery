@@ -94,16 +94,20 @@ def test_demo_task_chain(
     raw, root, factory = demo_environment
     original = {path: path.read_bytes() for path in raw.glob("*.csv")}
     dag = getattr(demos, dag_id.replace("-", "_"))
-    context = {"dag": dag, "run_id": "manual__ci_first"}
+    run_time = datetime(2026, 11, 25, 7, 34, 26, tzinfo=timezone.utc)
+    context = {"dag": dag, "run_id": "manual__ci_first", "dag_run": Mock(run_after=run_time)}
     monkeypatch.setattr(demos, "get_current_context", lambda: context)
     caplog.set_level(logging.INFO, logger="src.utils.qdc")
     caplog.set_level(logging.INFO, logger=demos.__name__)
     extract, validate, transform, qdc, load = task_callables(dag_id)
     workspace = Path(transform(validate(extract())))
-    assert workspace.parent == root / dag_id
+    assert workspace == root / dag_id / "2026-11-25_15-34-26"
     context["run_id"] = "manual__ci_second"
-    assert demos._workspace() != workspace
+    second_workspace = Path(extract())
+    assert second_workspace == workspace.with_name("2026-11-25_15-34-26-02")
+    assert (workspace / "staging" / "orders.parquet").is_file()
     context["run_id"] = "manual__ci_first"
+    assert demos._workspace() == workspace
     if written:
         load(qdc(str(workspace)))
     else:
@@ -191,7 +195,8 @@ def test_incremental_demo_seeds_appends_and_skips_when_current(
         [Mock(wm=datetime(2018, 1, 2).date())],
         Forbidden("akses ditolak"),
     ]
-    context = {"dag": demos.demo_incremental, "run_id": ""}
+    run_time = datetime(2026, 11, 25, 7, 34, 26, tzinfo=timezone.utc)
+    context = {"dag": demos.demo_incremental, "run_id": "", "dag_run": Mock(run_after=run_time)}
     monkeypatch.setattr(demos, "get_current_context", lambda: context)
     caplog.set_level(logging.INFO)
     extract, validate, transform, qdc, load = task_callables("demo_incremental")

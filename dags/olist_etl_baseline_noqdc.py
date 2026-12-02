@@ -166,14 +166,17 @@ def olist_etl_baseline_noqdc():
         category_translation = pd.read_parquet(paths["category_translation"])
 
         out_paths["dim_customers"] = _write(
-            hash_columns(customers.copy(), ["customer_unique_id"]), "dim_customers"
+            hash_columns(customers.copy(), ["customer_unique_id"]),
+            "dim_customers",
+            subdir="transformed",
         )
         out_paths["dim_products"] = _write(
             products.merge(category_translation, on="product_category_name", how="left"),
             "dim_products",
+            subdir="transformed",
         )
-        out_paths["dim_sellers"] = _write(sellers, "dim_sellers")
-        out_paths["dim_orders"] = _write(orders, "dim_orders")
+        out_paths["dim_sellers"] = _write(sellers, "dim_sellers", subdir="transformed")
+        out_paths["dim_orders"] = _write(orders, "dim_orders", subdir="transformed")
 
         orders["order_purchase_timestamp"] = pd.to_datetime(orders["order_purchase_timestamp"])
         dates = orders["order_purchase_timestamp"].dt.date.drop_duplicates().reset_index(drop=True)
@@ -185,7 +188,7 @@ def olist_etl_baseline_noqdc():
         dim_date["quarter"] = dim_date["date"].dt.quarter
         dim_date["day_of_week"] = dim_date["date"].dt.dayofweek
         dim_date["is_weekend"] = dim_date["day_of_week"].isin([5, 6])
-        out_paths["dim_date"] = _write(dim_date, "dim_date")
+        out_paths["dim_date"] = _write(dim_date, "dim_date", subdir="transformed")
 
         orders_ts = orders["order_purchase_timestamp"]
         if is_incremental:
@@ -217,7 +220,7 @@ def olist_etl_baseline_noqdc():
             "order_id", "order_item_id", "customer_id", "product_id", "seller_id",
             "order_date", "date_key", "price", "freight_value",
         ]]
-        out_paths["fact_sales"] = _write(fact_sales, "fact_sales")
+        out_paths["fact_sales"] = _write(fact_sales, "fact_sales", subdir="transformed")
         out_paths["_is_incremental"] = "1" if is_incremental else ""
         return out_paths
 

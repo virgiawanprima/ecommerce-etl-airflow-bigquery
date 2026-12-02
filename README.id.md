@@ -68,7 +68,7 @@ Proyek ini merekayasa pipeline data ELT terotomatisasi berstandar industri untuk
 - **Quality Gate In-Flight (QDC):** Menguji 4 dimensi (Completeness, Uniqueness, Consistency, Validity). Mengisolasi data anomali ke `data/processed/rejected/` dan membatalkan pipeline jika rasio anomali melebihi 5%.
 - **Proteksi PII Zero-Trust:** Pseudonimisasi SHA-256 berentropi tinggi pada `customer_unique_id`.
 - **Strategi Muat Hibrida:** Deteksi otomatis antara Full Load (`WRITE_TRUNCATE`) saat gudang data kosong dan Incremental Delta Load (`WRITE_APPEND`) via watermark.
-- **Penyimpanan Terpisah 3 Zona:** Alur pemrosesan data lokal terstruktur (`staging/`, `clean/`, `rejected/`).
+- **Penyimpanan lokal per tahap.** Extract menulis ke `staging/`, Transform menulis ke `transformed/`, dan QDC menulis data yang lolos ke `clean/` serta catatan anomali ke `rejected/`.
 - **Demo dan tes terisolasi:** Empat DAG manual memperagakan data bersih, ambang QDC, dan muat inkremental tanpa menulis ke dataset dashboard. CI menguji skenario tersebut dengan data sintetis.
 
 ---
@@ -232,7 +232,8 @@ ecommerce-etl-airflow-bigquery/
 │   ├── processed/                # Area pemrosesan data lokal
 │   │   ├── clean/                # Berkas Parquet tervalidasi siap muat ke BigQuery
 │   │   ├── rejected/             # Berkas karantina anomali (fact_sales_error_log.csv)
-│   │   └── staging/              # Pementasan ekstraksi dan tabel Star Schema
+│   │   ├── staging/              # Tabel sumber hasil Extract
+│   │   └── transformed/          # Tabel star schema hasil Transform
 │   └── raw/                      # 9 berkas CSV mentah Olist (diabaikan git)
 ├── docs/                         # Dokumentasi riset skripsi dan laporan benchmark lengkap
 ├── src/
@@ -300,7 +301,7 @@ Jalankan stack Compose dari direktori repositori. Menyalakan Docker saja belum m
 | `demo_noise-8` | QDC menolak 9.012 baris, melebihi ambang 5%. QDC mencoba ulang tiga kali dengan jeda lima menit, lalu run gagal dan `load` berstatus `upstream_failed`. Run ini tidak membuat atau memuat dataset. |
 | `demo_incremental` | Menggunakan dataset `olist_demo_incremental` untuk memperagakan muat awal, append berdasarkan watermark, dan pelewatan load saat tidak ada fakta baru. |
 
-Angka untuk tiga demo snapshot berasal dari gladi dengan data Olist lengkap. Setiap run memakai direktori staging sendiri. Injeksi noise hanya mengubah salinan, dan DAG demo tidak menulis ke `olist_dw` atau dataset yang dikonfigurasi sebagai `BIGQUERY_DATASET`. Skenario yang memuat data membutuhkan internet dan kredensial BigQuery yang dapat membuat serta menulis ke dataset demo.
+Angka untuk tiga demo snapshot berasal dari gladi dengan data Olist lengkap. Setiap run memakai direktori tersendiri dengan nama waktu run dalam WITA (UTC+8), misalnya `data/processed/presentation_demos/demo_pipeline/2026-11-25_15-34-26/`. Run pada detik yang sama mendapat akhiran angka seperti `-02`. Injeksi noise hanya mengubah salinan, dan DAG demo tidak menulis ke `olist_dw` atau dataset yang dikonfigurasi sebagai `BIGQUERY_DATASET`. Skenario yang memuat data membutuhkan internet dan kredensial BigQuery yang dapat membuat serta menulis ke dataset demo.
 
 Dataset demo baru memiliki default masa berlaku tabel 60 hari sejak tabel dibuat. Mengubah default dataset tidak mengubah waktu kedaluwarsa tabel yang sudah ada.
 
